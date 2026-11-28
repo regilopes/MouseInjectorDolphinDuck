@@ -149,6 +149,8 @@ avoid clicking off the window.
 | 50 Cent: Bulletproof (USA) | SLUS-21315 | Good | <sup>Not fully tested</sub> | <sup>Camera->Aim Assist: Off</sub> | - |
 | Area 51 (USA) | SLUS-20595 | Good | <sup>Not fully tested</br>Needs 'Mouse Injector Fixes' patch enabled on PCSX2 </sub></sub> | - | <sup>Needs updated patches.zip (search for PATCHES REQUIRED on this readme)</sub> |
 | Armored Core 2 (USA) | SLUS-20014 | Good | <sup>Arena replays broken</br>Not fully tested</sub> | - | - |
+| Armored Core 3 (USA) | SLUS-20435 | Good | <sup>Arena replays broken</br>Not fully tested</sub> | - | - |
+| Armored Core Last Raven (USA) | SLUS-21338 | Good | <sup>Arena replays broken</br>Not fully tested</sub> | - | - |
 | Army Men - Sarge's Heroes (USA) | SLUS-20132 | Good | <sup>Not fully tested</sub> | - | - |
 | Beverly Hills Cop (PAL) | SLES-54456 | Fair | <sup>Not fully tested</sub> | - | - |
 | Battlefield 2: Modern Combat (USA) | SLUS-21026 | Good | <sup>Not fully tested</br>Needs 'Mouse Injector Fixes' patch enabled on PCSX2 </sub></sub> | - | <sup>Needs updated patches.zip (search for PATCHES REQUIRED on this readme)</sub> |
