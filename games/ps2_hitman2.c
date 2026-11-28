@@ -33,8 +33,9 @@
 
 
 // States
-#define H2_PAUSESTATE 0x005108C8 // paused or not
-#define H2_CUTSCENESTATE 0x005080F0 // in cutscene or not 
+#define H2_PAUSESTATE 0x5108C8 // paused or not
+#define H2_MAPSTATE 0x508020 // map opened or not
+#define H2_CUTSCENESTATE 0x5080f0 // in cutscene or not 
 #define H2_SCOPESTATE 0x124 //looking into binocular/scope or not (playerBase offset)
 #define H2_LEANSTATE 0x1545 //side leaning (globalBase offset)
 
@@ -108,6 +109,8 @@ static uint8_t PS2_H2_Status(void)
 static void PS2_H2_Inject(void)
 {
 	
+	if(xmouse == 0 && ymouse == 0) // if mouse is idle
+	   		return;
 
 	if(PS2_MEM_ReadUInt8(H2_PAUSESTATE) == 0x01) //paused or inventory
 		return;
@@ -115,9 +118,12 @@ static void PS2_H2_Inject(void)
 	if(PS2_MEM_ReadUInt8(H2_CUTSCENESTATE) == 0x01) //in cutscene
 		return;
 
-	//60FPS
-	if(PS2_MEM_ReadUInt8(0x508090) == 0x02)
-		PS2_MEM_WriteUInt8(0x508090, 0x01);
+	if(PS2_MEM_ReadUInt8(H2_MAPSTATE) == 0x01) //in map view
+		return;
+
+	// //60FPS
+	// if(PS2_MEM_ReadUInt8(0x508090) == 0x02)
+	// 	PS2_MEM_WriteUInt8(0x508090, 0x01);
 
 	//DISABLE AIM ASSIST
 	if(PS2_MEM_ReadUInt(0x00144E98) == 0x45000002)
@@ -131,7 +137,9 @@ static void PS2_H2_Inject(void)
 	playerBase = PS2_MEM_ReadPointer(playerBase + 0x54);
 	playerBase = PS2_MEM_ReadPointer(playerBase + 0x654);
 
-	camBaseX = PS2_MEM_ReadPointer(H2_CAMBASEX);
+	camBaseX = PS2_MEM_ReadPointer(globalBase + 0x1A0);
+	camBaseX = PS2_MEM_ReadPointer(camBaseX + 0x8);
+	camBaseX = PS2_MEM_ReadPointer(camBaseX + 0x50);
 
 	leanState = PS2_MEM_ReadUInt8(globalBase + H2_LEANSTATE);
 	
@@ -152,11 +160,8 @@ static void PS2_H2_Inject(void)
 
 	float camXsin = PS2_MEM_ReadFloat(camBaseX + H2_CAMXSIN);
 	float camXcos = PS2_MEM_ReadFloat(camBaseX + H2_CAMXCOS);
-	float angle = atan(camXsin / camXcos);
+	float angle = atan2f(camXsin, camXcos);
 
-	float camXsinB = PS2_MEM_ReadFloat(camBaseX + H2_CAMXSINB);
-	float camXcosB = PS2_MEM_ReadFloat(camBaseX + H2_CAMXCOSB);
-	float angleB = atan(camXsinB / camXcosB);
 
 	//update cam
 	scopeY += (float)(!invertpitch ? -ymouse : ymouse) * looksensitivity * zoom / 300.f;
@@ -168,17 +173,14 @@ static void PS2_H2_Inject(void)
 	fpY += (float)(!invertpitch ? -ymouse : ymouse) * looksensitivity * zoom / 15000.f;
 	fpY = ClampFloat(fpY, -1.22173059f, 1.22173059f);
 
-	
-	if(camXcos < 0)
-		angle -= PI;
 
 	angle += (float)xmouse * looksensitivity * zoom / 15000.f;
 
 	ladderX -= (float)xmouse * looksensitivity * zoom / 15000.f;
 	ladderY = camY;
 	
-	camXsin = sin(angle);
-	camXcos = cos(angle);
+	camXsin = sinf(angle);
+	camXcos = cosf(angle);
 
 	if(leanState == 0x20 || leanState == 0x40){ //leaning to left or right
 		if(xmouse == 0 && ymouse == 0) // if mouse is idle
@@ -186,24 +188,25 @@ static void PS2_H2_Inject(void)
 		ladderY = ClampFloat(ladderY, -0.785f, 0.785f);
 		//camY = ClampFloat(camY, -0.785f, 0.785f);
 	}else{
-		PS2_MEM_WriteFloat(camBaseX + H2_CAMXSIN, camXsin);
-		PS2_MEM_WriteFloat(camBaseX + H2_CAMXCOS, camXcos);
-		PS2_MEM_WriteFloat(camBaseX + H2_CAMXSINB, -camXsin);
-		PS2_MEM_WriteFloat(camBaseX + H2_CAMXCOSB, camXcos);
+		PS2_MEM_WriteFloat(camBaseX + H2_CAMXSIN, (float)camXsin);
+		PS2_MEM_WriteFloat(camBaseX + H2_CAMXCOS, (float)camXcos);
+		PS2_MEM_WriteFloat(camBaseX + H2_CAMXSINB, (float)-camXsin);
+		PS2_MEM_WriteFloat(camBaseX + H2_CAMXCOSB, (float)camXcos);
 	}
+
 	
-	PS2_MEM_WriteFloat(playerBase + H2_CAMY, camY);
+	PS2_MEM_WriteFloat(playerBase + H2_CAMY, (float)camY);
 	
 	if(PS2_MEM_ReadUInt8(playerBase + H2_SCOPESTATE) == 0x0)
 	PS2_MEM_WriteFloat(globalBase + H2_ZOOM, 1.17f);
 	
 	
-	PS2_MEM_WriteFloat(playerBase + H2_SCOPEY, scopeY);
+	PS2_MEM_WriteFloat(playerBase + H2_SCOPEY, (float)scopeY);
 	
-	PS2_MEM_WriteFloat(playerBase + H2_FPY, fpY);
+	PS2_MEM_WriteFloat(playerBase + H2_FPY, (float)fpY);
 
 	
-	PS2_MEM_WriteFloat(playerBase + H2_LADDERY, ladderY);
-	PS2_MEM_WriteFloat(playerBase + H2_LADDERX, ladderX);
+	PS2_MEM_WriteFloat(playerBase + H2_LADDERY, (float)ladderY);
+	PS2_MEM_WriteFloat(playerBase + H2_LADDERX, (float)ladderX);
 
 }

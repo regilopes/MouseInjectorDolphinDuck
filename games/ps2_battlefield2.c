@@ -28,13 +28,18 @@
 #define PI 3.14159265f // 0x40490FDB
 // #define BF2_CAM_BASE_PTR 0x782B98
 #define BF2_SLOT_BASE 0xB6450C
-#define BF2_VEHICLE_BASE 0x0
+#define BF2_VEHICLE_BASE 0x6244B0
 #define BF2_CAM_BASE_PTR 0xB295F0
 #define BF2_INPUT_BASE 0xB2A020
 //#define BF2_CAM_BASE_PTR 0xF0100 // Needs "Mouse Injector Required" patch active.
 // offsets from soldierCamBase
 #define BF2_CAMX 0x4
 #define BF2_CAMY 0x8
+
+// offsets from vehicleCamBaseY and vehicleCamBaseX
+#define BF2_VEHICLEY 0x50
+#define BF2_VEHICLESINX 0x54
+#define BF2_VEHICLECOSX 0x5C
 
 //not offsets
 #define BF2_FOV 0x77B3E8
@@ -62,6 +67,9 @@ static const GAMEDRIVER GAMEDRIVER_INTERFACE =
 const GAMEDRIVER *GAME_PS2_BATTLEFIELD2 = &GAMEDRIVER_INTERFACE;
 
 static uint32_t soldierCamBase = 0;
+static uint32_t vehicleCamBase = 0;
+static uint32_t VehicleYbase = 0;
+static uint32_t VehicleXbase = 0;
 static uint32_t inputBase = 0;
 
 static float inputY = 0.f;
@@ -123,11 +131,21 @@ static uint8_t PS2_BF2_DetectInputBase(void)
 static uint8_t PS2_BF2_DetectVehicleBase(void)
 {
 	uint32_t tempVehicleBase = PS2_MEM_ReadUInt(BF2_VEHICLE_BASE);
-	tempVehicleBase = PS2_MEM_ReadUInt(tempVehicleBase + 0x48);
+	tempVehicleBase = PS2_MEM_ReadUInt(tempVehicleBase + 0x90);
+	//printf("vehicleBase %08X\n", tempVehicleBase);
+	tempVehicleBase = PS2_MEM_ReadUInt(tempVehicleBase + 0x4);
+	tempVehicleBase = PS2_MEM_ReadUInt(tempVehicleBase + 0x110);
+	
+	VehicleYbase = PS2_MEM_ReadUInt(tempVehicleBase + 0xC4); //for Y axis
+	
+	VehicleXbase = PS2_MEM_ReadUInt(tempVehicleBase + 0xE8); //for X axis
+	VehicleXbase = PS2_MEM_ReadUInt(VehicleXbase + 0xC4); //for X axis
+	//printf("VehicleXbase %08X\n", VehicleXbase);
+	
 
 	// TODO: sanity check
 	if (tempVehicleBase){
-	 	inputBase = tempVehicleBase;
+	 	vehicleCamBase = tempVehicleBase;
 	 	return 1;
 	}
 
@@ -141,8 +159,8 @@ static void PS2_BF2_Inject(void)
 	//			static
 	//			car mounted
 
-	// if(xmouse == 0 && ymouse == 0) // if mouse is idle
-	// 	return;
+	if(xmouse == 0 && ymouse == 0) // if mouse is idle
+	 	return;
 	
 	// if (!PS2_BF2_DetectSoldierCamBase()) // if no camera base detected
 	//  	return;
@@ -155,29 +173,66 @@ static void PS2_BF2_Inject(void)
 
 	//--------------------------------------------------------------------------------	
 	//changing in-game sensitivity
-	PS2_MEM_WriteUInt(0xB626CC, 768); 
+	//PS2_MEM_WriteUInt(0xB626CC, 768); 
+
+	// const float TAU = 2.0 * acos(-1.0);
+
+	// float sinX = PS2_MEM_ReadFloat(0x1AFBF64);
+	// float cosX = PS2_MEM_ReadFloat(0x1AFBF6C);
+
+	
+	// float radAngle = atan2(sinX, cosX);
+
+	// if(radAngle < 0.0)
+	// 	radAngle += TAU;
+	
+
+	//printf("radAngle: %f\n", radAngle);
 
 	
 	
 	if(PS2_MEM_ReadUInt8(BF2_ONVEHICLE)){
-		if (PS2_BF2_DetectInputBase()){
+		//if (PS2_BF2_DetectInputBase()){
+		if (PS2_BF2_DetectVehicleBase()){
 
-		//faking Right Analog input to move camera on vehicles.
+
+			float vehicleY = PS2_MEM_ReadFloat(VehicleYbase + BF2_VEHICLEY);
+			float vehicleSinX = PS2_MEM_ReadFloat(VehicleXbase + BF2_VEHICLESINX);
+			//printf("vehicleSinX: %f\n", vehicleSinX);
+			float vehicleCosX = PS2_MEM_ReadFloat(VehicleXbase + BF2_VEHICLECOSX);
+			//printf("vehicleCosX: %f\n", vehicleCosX);
+
+			float vehicleAngle = atan2f(vehicleSinX, vehicleCosX);
+
+			
+
+			vehicleY += (float)(invertpitch ? -ymouse : ymouse) * looksensitivity / scale * fov / 6.f;
+			vehicleAngle -= (float)xmouse * looksensitivity / scale * fov / 6.f;
+
+			PS2_MEM_WriteFloat(VehicleYbase + BF2_VEHICLEY, (float)vehicleY);
+			if(PS2_MEM_ReadUInt16(0x734328) == 0x9999)
+				PS2_MEM_WriteFloat(VehicleYbase - 0x3C0, (float)vehicleY); //for tank barrel
+
+			PS2_MEM_WriteFloat(VehicleXbase + BF2_VEHICLESINX, sinf(vehicleAngle));
+			PS2_MEM_WriteFloat(VehicleXbase + BF2_VEHICLECOSX, cosf(vehicleAngle));
+
+//--------------------------------------------------------------------------------------------------------------
+		// //faking Right Analog input to move camera on vehicles.
 		inputY = PS2_MEM_ReadFloat(BF2_CC_INPUTY);
-		inputY -= (float)(invertpitch ? -ymouse : ymouse) * looksensitivity / scale * fov * 8.f;
+		inputY -= (float)(invertpitch ? -ymouse : ymouse) * looksensitivity / scale * fov;
 		inputY *= 0.9f;
-		inputY = ClampFloat(inputY, -1.0f, 1.0f);
+		inputY = ClampFloat(inputY, -0.01f, 0.01f);
 
 		inputX = PS2_MEM_ReadFloat(BF2_CC_INPUTX);
-		inputX += (float)xmouse * looksensitivity / scale * fov * 8.f;
+		inputX += (float)xmouse * looksensitivity / scale * fov;
 		inputX *= 0.9f;
-		inputX = ClampFloat(inputX, -1.0f, 1.0f);
+		inputX = ClampFloat(inputX, -0.01f, 0.01f);
 
 		hInputX = PS2_MEM_ReadFloat(BF2_CC_HINPUTX);
-		hInputX += (float)xmouse * looksensitivity / scale * fov * 8.f;
+		hInputX += (float)xmouse * looksensitivity / scale * fov;
 		hInputX *= 0.9f;
 		//hInputX += (float)rx * looksensitivity / 32767.f * fov;
-		hInputX = ClampFloat(hInputX, -1.0f, 1.0f);
+		hInputX = ClampFloat(hInputX, -0.01f, 0.01f);
 
 		PS2_MEM_WriteFloat(BF2_CC_INPUTY, (float)inputY);
 		PS2_MEM_WriteFloat(BF2_CC_INPUTX, (float)inputX);
@@ -189,9 +244,9 @@ static void PS2_BF2_Inject(void)
 
 			//on foot soldier camera update
 			float camX = PS2_MEM_ReadFloat(soldierCamBase + BF2_CAMX);
-			camX += (float)xmouse * looksensitivity / scale * fov;
+			camX += (float)xmouse * looksensitivity / scale * fov / 2.f;
 			float camY = PS2_MEM_ReadFloat(soldierCamBase + BF2_CAMY);
-			camY -= (float)(invertpitch ? -ymouse : ymouse) * looksensitivity / scale * fov;
+			camY -= (float)(invertpitch ? -ymouse : ymouse) * looksensitivity / scale * fov / 2.f;
 
 
 			PS2_MEM_WriteFloat(soldierCamBase + BF2_CAMX, (float)camX);
