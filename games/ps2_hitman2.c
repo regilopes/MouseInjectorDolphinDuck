@@ -34,7 +34,7 @@
 
 // States
 #define H2_PAUSESTATE 0x5108C8 // paused or not
-#define H2_MAPSTATE 0x508020 // map opened or not
+#define H2_MAPSTATE 0x508B70 // map opened or not
 #define H2_CUTSCENESTATE 0x5080f0 // in cutscene or not 
 #define H2_SCOPESTATE 0x124 //looking into binocular/scope or not (playerBase offset)
 #define H2_LEANSTATE 0x1545 //side leaning (globalBase offset)
@@ -126,8 +126,11 @@ static void PS2_H2_Inject(void)
 	// 	PS2_MEM_WriteUInt8(0x508090, 0x01);
 
 	//DISABLE AIM ASSIST
-	if(PS2_MEM_ReadUInt(0x00144E98) == 0x45000002)
-		PS2_MEM_WriteUInt(0x00144E98, 0x00000000);
+	//if(PS2_MEM_ReadUInt(0x00144E98) == 0x45000002)
+	//	PS2_MEM_WriteUInt(0x00144E98, 0x00000000);
+
+	// if(PS2_MEM_ReadUInt(0x00144F98) == 0xAE120010)
+	// 	PS2_MEM_WriteUInt(0x00144F98, 0x00000000);
 		
 
 	
