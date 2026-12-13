@@ -26,14 +26,18 @@
 
 #define TAU 6.2831853f // 0x40C90FDB
 
-
-#define EON_ONFOOT_BASE 0xF4080 //need 'Mouse Injector Required' PCSX2 patch on
-#define EON_SNIPER_BASE 0xF4088 //need 'Mouse Injector Required' PCSX2 patch on
-#define EON_RAPEL_BASE 0xF4090 //need 'Mouse Injector Required' PCSX2 patch on
-#define EON_RETICLE_BASE 0x11E3A0
+//all bases below need 'Mouse Injector Required' PCSX2 patch on
+#define EON_ONFOOT_BASE 0x1FFF018 
+#define EON_SNIPER_BASE 0x1FFF038 
+#define EON_RAPEL_BASE 0x1FFF058 
+#define EON_WALL_BASE 0x1FFF088 
+#define EON_RETICLE_BASE 0x1FFF0A8
 
 #define EON_ONFOOT_CAMY 0xB8
 #define EON_ONFOOT_CAMX 0xBC
+
+#define EON_WALL_CAMY 0xC4
+#define EON_WALL_CAMX 0xC8
 
 #define EON_SNIPER_CAMY 0x1C0
 #define EON_SNIPER_CAMX 0xC4
@@ -69,6 +73,7 @@ const GAMEDRIVER *GAME_PS2_007EVERYTHINGORNOTHING = &GAMEDRIVER_INTERFACE;
 static uint32_t camBase = 0;
 static uint32_t sniperBase = 0;
 static uint32_t rapelBase = 0;
+static uint32_t wallBase = 0;
 static uint32_t reticleBase = 0;
 
 //==========================================================================
@@ -142,6 +147,19 @@ static uint8_t PS2_EON_DetectReticleBase(void)
 	return 0;
 }
 
+static uint8_t PS2_EON_DetectWallBase(void)
+{
+	uint32_t tempWallBase = PS2_MEM_ReadPointer(EON_WALL_BASE);
+
+	// TODO: sanity check
+	if (tempWallBase){
+	 	wallBase = tempWallBase;
+	 	return 1;
+	}
+
+	return 0;
+}
+
 static void PS2_EON_Inject(void)
 {
 
@@ -177,6 +195,7 @@ static void PS2_EON_Inject(void)
 	}
 	
 	if(PS2_EON_DetectOnfootBase()){
+	//walking, running, crouched
 	float camY = PS2_MEM_ReadFloat(camBase + EON_ONFOOT_CAMY);
 	float camX = PS2_MEM_ReadFloat(camBase + EON_ONFOOT_CAMX);
 	
@@ -194,8 +213,8 @@ static void PS2_EON_Inject(void)
 	sniperY += (float)(invertpitch ? -ymouse : ymouse) * looksensitivity / 2.f * fov / 100.f / sniperZoom;
 	sniperX -= (float)xmouse * looksensitivity / 2.f * fov / 2.f / sniperZoom;
 		
-	PS2_MEM_WriteFloat(sniperBase + EON_SNIPER_CAMY, (float)sniperY);
-	PS2_MEM_WriteFloat(sniperBase + EON_SNIPER_CAMX, (float)sniperX);
+	// PS2_MEM_WriteFloat(sniperBase + EON_SNIPER_CAMY, (float)sniperY);
+	// PS2_MEM_WriteFloat(sniperBase + EON_SNIPER_CAMX, (float)sniperX);
 	}
 
 	if(PS2_EON_DetectRapelBase()){
@@ -203,10 +222,10 @@ static void PS2_EON_Inject(void)
 	float rapelX = PS2_MEM_ReadFloat(rapelBase + EON_RAPEL_CAMX);
 
 	rapelY -= (float)(invertpitch ? -ymouse : ymouse) * looksensitivity / 400.f * fov;
-	rapelX -= (float)xmouse * looksensitivity / 400.f * fov;
+	rapelX += (float)xmouse * looksensitivity / 400.f * fov;
 		
-	PS2_MEM_WriteFloat(rapelBase + EON_RAPEL_CAMY, (float)rapelY);
-	PS2_MEM_WriteFloat(rapelBase + EON_RAPEL_CAMX, (float)rapelX);
+	// PS2_MEM_WriteFloat(rapelBase + EON_RAPEL_CAMY, (float)rapelY);
+	// PS2_MEM_WriteFloat(rapelBase + EON_RAPEL_CAMX, (float)rapelX);
 	}
 
 		
@@ -219,5 +238,17 @@ static void PS2_EON_Inject(void)
 
 	PS2_MEM_WriteFloat(reticleBase + EON_RETICLE_Y, (float)reticleY);
 	PS2_MEM_WriteFloat(reticleBase + EON_RETICLE_X, (float)reticleX);
+	}
+
+	//when pressed against the wall, cover
+	if(PS2_EON_DetectWallBase()){
+	float wallY = PS2_MEM_ReadFloat(wallBase + EON_WALL_CAMY);
+	float wallX = PS2_MEM_ReadFloat(wallBase + EON_WALL_CAMX);
+	
+	wallY += (float)(invertpitch ? -ymouse : ymouse) * looksensitivity / 1000.f * fov;
+	wallX -= (float)xmouse * looksensitivity / 1000.f * fov;
+	
+	PS2_MEM_WriteFloat(wallBase + EON_WALL_CAMY, (float)wallY);
+	PS2_MEM_WriteFloat(wallBase + EON_WALL_CAMX, (float)wallX);
 	}
 }
