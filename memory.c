@@ -344,10 +344,10 @@ uint8_t MEM_FindRamOffset(void)
 		const char *processName = PS2_EXE_Name;
 		const char *moduleName = processName;
 		const char *symbol = "EEmem";
-		int chunk_size = 4096; 
+		int chunk_size = 4096;
 
 		HANDLE snapshot = OpenProcess(PROCESS_QUERY_INFORMATION | PROCESS_VM_READ, FALSE, Process_ID);
-		if (!snapshot) return 0; // Saída segura se falhar ao abrir snapshot
+		if (!snapshot) return 0;
 
 		HMODULE hMod = MEM_REMOTE_HANDLE(Process_ID, moduleName);
 		FARPROC addr = MEM_REMOTE_ADDRESS(snapshot, hMod, symbol);
@@ -355,69 +355,74 @@ uint8_t MEM_FindRamOffset(void)
 		CloseHandle(snapshot);
 
 		if (addr == 0) {
-			return 0; // ABORTA A OPERAÇÃO SE O PCSX2 DESALOCOU A MEMÓRIA NO LOADING
+			return 0;
 		}
 
 		uint64_t pointerAddress = (uint64_t)(uintptr_t)addr;
 		uint64_t EEmem = 0;
 		uint64_t AddressCopy = 0;
-		uint64_t OtherCopyBase = 0;
 		BYTE* buffer = NULL;
 		SIZE_T bytesRead = 0;
 		LPCVOID address = 0;
 
-		if (!ReadProcessMemory(emuhandle, (LPCVOID)pointerAddress, &EEmem, sizeof(EEmem), NULL)) {
-			return 0; // Aborta se a leitura falhar devido à transição de tela
-		}
-
-		BYTE* chunk = (BYTE*)malloc(chunk_size);
-		if (!chunk) return 0;
-
-		uint64_t offset = EEmem + 0x100000; 
-		LPCVOID remotePtr = (LPCVOID)offset;
-		
-		if (!ReadProcessMemory(emuhandle, remotePtr, chunk, chunk_size, &bytesRead)) {
-			free(chunk);
+		if (!ReadProcessMemory(emuhandle, (LPCVOID)pointerAddress, &EEmem, sizeof(EEmem), NULL) || EEmem == 0) {
 			return 0;
 		}
 
-		while (VirtualQueryEx(emuhandle, address, &info, sizeof(info)) && info.RegionSize > 0) { 
-			if (info.State == MEM_COMMIT && (info.Protect == PAGE_READONLY || info.Protect == PAGE_READWRITE)) {
-				buffer = (BYTE*)malloc(info.RegionSize);
-				if (buffer && ReadProcessMemory(emuhandle, info.BaseAddress, buffer, info.RegionSize, &bytesRead)) {
-					for (SIZE_T i = 0; i <= bytesRead - chunk_size; i++) {
-						if (memcmp(buffer + i, chunk, chunk_size) == 0) { 
-							AddressCopy = (uint64_t)(uintptr_t)((BYTE*)info.BaseAddress + i);
-							goto breakout;
-						}
-					}
-				}
-				if (buffer != NULL) {
-					free(buffer);
-					buffer = NULL;
+		BYTE* chunk = (BYTE*)malloc(chunk_size);
+		if (!chunk) {
+			emuoffset = EEmem;
+			return 1;
+		}
+
+		// Uses 0x200000 instead of 0x100000 to avoid false positives on all-zero areas
+		uint64_t sampleOffset = 0x200000;
+		if (ReadProcessMemory(emuhandle, (LPCVOID)(EEmem + sampleOffset), chunk, chunk_size, &bytesRead)) {
+			//Verify if the block is not all zeroes before search for the mirror
+			int isZero = 1;
+			for (int k = 0; k < chunk_size; k++) {
+				if (chunk[k] != 0) {
+					isZero = 0;
+					break;
 				}
 			}
-			address = (BYTE*)info.BaseAddress + info.RegionSize;
+
+			if (!isZero) {
+				while (VirtualQueryEx(emuhandle, address, &info, sizeof(info)) && info.RegionSize > 0) {
+					if (info.State == MEM_COMMIT && (info.Protect == PAGE_READONLY || info.Protect == PAGE_READWRITE)) {
+						buffer = (BYTE*)malloc(info.RegionSize);
+						if (buffer && ReadProcessMemory(emuhandle, info.BaseAddress, buffer, info.RegionSize, &bytesRead)) {
+							for (SIZE_T i = 0; i <= bytesRead - chunk_size; i++) {
+								uint64_t candidate = (uint64_t)(uintptr_t)((BYTE*)info.BaseAddress + i);
+								// Ignores own region to grab only the mirror (OtherCopyBase)
+								if (candidate != (EEmem + sampleOffset) && memcmp(buffer + i, chunk, chunk_size) == 0) {
+									AddressCopy = candidate;
+									goto breakout;
+								}
+							}
+						}
+						if (buffer != NULL) {
+							free(buffer);
+							buffer = NULL;
+						}
+					}
+					address = (BYTE*)info.BaseAddress + info.RegionSize;
+				}
+			}
 		}
 
 		breakout:
-		if (chunk != NULL) {
-			free(chunk);
-			chunk = NULL;
-		}
-		if (buffer != NULL) {
-			free(buffer);
-			buffer = NULL;
+		if (chunk != NULL) free(chunk);
+		if (buffer != NULL) free(buffer);
+
+		// If a mirror without write protection is found, uses it; otherwise, direct EEmem is used
+		if (AddressCopy != 0) {
+			emuoffset = AddressCopy - sampleOffset;
+		} else {
+			emuoffset = EEmem;
 		}
 
-		if (AddressCopy == 0) {
-			return 0; // Evita cálculo matemático com endereço nulo
-		}
-
-		OtherCopyBase = AddressCopy - 0x100000;
-		emuoffset = OtherCopyBase;
-		
-		return (emuoffset != 0x0); // Retorna sucesso diretamente para o PCSX2
+		return (emuoffset != 0x0);
 	}
 
 
