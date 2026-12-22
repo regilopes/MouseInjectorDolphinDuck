@@ -81,10 +81,12 @@ static uint32_t reticleBase = 0;
 //==========================================================================
 static uint8_t PS2_EON_Status(void)
 {
+	//printf("93390: %08X\n", PS2_MEM_ReadWord(0x15B90));
+	
 	//SLUS_207.51;
 	return (PS2_MEM_ReadWord(0x15B90) == 0x534C5553U && 
-			PS2_MEM_ReadWord(0x15B94) == 0x5F323037U) &&
-			PS2_MEM_ReadWord(0x15B98) == 0x2E35313BU;
+			PS2_MEM_ReadWord(0x15B94) == 0x5F323037U &&
+			PS2_MEM_ReadWord(0x15B98) == 0x2E35313BU);
 }
 //==========================================================================
 // Purpose: calculate mouse look and inject into current game
@@ -213,8 +215,8 @@ static void PS2_EON_Inject(void)
 	sniperY += (float)(invertpitch ? -ymouse : ymouse) * looksensitivity / 2.f * fov / 100.f / sniperZoom;
 	sniperX -= (float)xmouse * looksensitivity / 2.f * fov / 2.f / sniperZoom;
 		
-	// PS2_MEM_WriteFloat(sniperBase + EON_SNIPER_CAMY, (float)sniperY);
-	// PS2_MEM_WriteFloat(sniperBase + EON_SNIPER_CAMX, (float)sniperX);
+	PS2_MEM_WriteFloat(sniperBase + EON_SNIPER_CAMY, (float)sniperY);
+	PS2_MEM_WriteFloat(sniperBase + EON_SNIPER_CAMX, (float)sniperX);
 	}
 
 	if(PS2_EON_DetectRapelBase()){
@@ -224,8 +226,8 @@ static void PS2_EON_Inject(void)
 	rapelY -= (float)(invertpitch ? -ymouse : ymouse) * looksensitivity / 400.f * fov;
 	rapelX += (float)xmouse * looksensitivity / 400.f * fov;
 		
-	// PS2_MEM_WriteFloat(rapelBase + EON_RAPEL_CAMY, (float)rapelY);
-	// PS2_MEM_WriteFloat(rapelBase + EON_RAPEL_CAMX, (float)rapelX);
+	//PS2_MEM_WriteFloat(rapelBase + EON_RAPEL_CAMY, (float)rapelY);
+	//PS2_MEM_WriteFloat(rapelBase + EON_RAPEL_CAMX, (float)rapelX);
 	}
 
 		
