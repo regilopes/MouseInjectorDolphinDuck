@@ -47,6 +47,7 @@
 #define FRWL_LOCKEDON_FLAG 0x288//offset from FRWL_LOCKEDON_FLAG_BASE
 #define FRWL_FOCUS_FLAG -0x600 //offset from FRWL_FOCUS_FLAG_BASE
 #define FRWL_WALL_FLAG 0xABB58E
+#define FRWL_PLAYING_FLAG 0x72CC0C // 5 = menus, 6 = playing/loading, 7 =  cutscenes
 
 #define FRWL_ONFOOT_CAMY 0xF4
 #define FRWL_ONFOOT_CAMX 0xF8
@@ -262,7 +263,11 @@ static uint8_t PS2_FRWL_DetectSniperBaseY(void)
 // Purpose: calculate mouse look and inject into current game
 //==========================================================================
 static void PS2_FRWL_Inject(void)
-{
+{	
+	uint8_t isPlaying = PS2_MEM_ReadUInt8(FRWL_PLAYING_FLAG);
+
+	if(isPlaying != 0x6)
+		return;
 
 	if(xmouse == 0 && ymouse == 0)
 		return;
@@ -338,7 +343,7 @@ static void PS2_FRWL_Inject(void)
 	float reticleY = PS2_MEM_ReadFloat(reticleBase + FRWL_RETICLE_Y);
 	float reticleX = PS2_MEM_ReadFloat(reticleBase + FRWL_RETICLE_X);
 
-	printf("reticleBase: %08X\n",reticleBase);
+	//printf("reticleBase: %08X\n",reticleBase);
 
 		if (!isnan(reticleX) &&	!isnan(reticleY) //&& 
 			//fabsf(reticleX) <= 0.41f &&
@@ -354,9 +359,12 @@ static void PS2_FRWL_Inject(void)
 	}
 
 //////////////////////////////////////////////////////////////////////////////////////////////
-	if(PS2_FRWL_DetectTurretBase() &&
-	  (turretFlag == 0x1 ||
-	   currentMission == 0x65646E75)){ //mission: underground 
+	if(PS2_FRWL_DetectTurretBase()){
+	// if(PS2_FRWL_DetectTurretBase() &&
+	//   (turretFlag == 0x1 ||
+	//    currentMission == 0x65646E75 ||//mission: underground 
+	//    currentMission == 0x64726F62) //mission: border
+	// ){ 
 	float turretY = PS2_MEM_ReadFloat(turretBaseY);
 	float turretSinX = PS2_MEM_ReadFloat(turretBaseX + 0x4);
 	float turretCosX = PS2_MEM_ReadFloat(turretBaseX + 0xC);
@@ -469,8 +477,8 @@ static void PS2_FRWL_Inject(void)
 
 		float sniperAngle = atan2f(sniperSinX, sniperCosX);
 	
-		sniperY += (float)(invertpitch ? -ymouse : ymouse) * looksensitivity / 400.f / sniperZoom;
-		sniperAngle -= (float)xmouse * looksensitivity / 400.f / sniperZoom;		
+		sniperY += (float)(invertpitch ? -ymouse : ymouse) * looksensitivity / 300.f / sniperZoom;
+		sniperAngle -= (float)xmouse * looksensitivity / 300.f / sniperZoom;		
 		
 		
 		PS2_MEM_WriteFloat(sniperBaseY + FRWL_SNIPER_Y, (float)sniperY);
